@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- No network requests of any kind: the shared details are read from the part after # and stay in this browser. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Add to Cakenote</title>
+<style>body{margin:0;background:#fff7f3;color:#2b2430;font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:420px;margin:0 auto;padding:40px 20px 64px;text-align:center}
+a{color:#c2402f}h1{font-size:28px;line-height:1.2;margin:0 0 6px;overflow-wrap:anywhere}p{margin:0}
+.card{background:#fff;border-radius:24px;padding:32px 24px;box-shadow:0 6px 24px rgba(120,60,40,.1)}
+.e{font-size:52px;line-height:1;margin-bottom:16px}.k,.d{color:#6f6675;font-size:15px}.date{font-size:20px}
+.b{display:block;margin:20px 0 0;padding:14px 20px;border-radius:16px;font-weight:600;text-decoration:none;background:#c2402f;color:#fff}
+.b.s{background:none;color:#c2402f;border:1.5px solid currentColor;margin-top:12px}
+.get{margin-top:36px}.priv{margin-top:32px}[hidden]{display:none}
+@media(prefers-color-scheme:dark){body{background:#1b1620;color:#efeaf2}a,.b.s{color:#ff9a88}.k,.d{color:#aba2b3}.card{background:#28212f;box-shadow:none}}</style>
+</head>
+<body><main>
+<div class="card">
+<p class="e" id="emoji" aria-hidden="true">🎂</p>
+<p class="k" id="kind"></p>
+<h1 id="name">Cakenote</h1>
+<p class="date" id="date"></p>
+<a class="b" id="open" hidden></a>
+</div>
+<div class="get">
+<p id="no"></p>
+<!-- Replace this link with the App Store page once the app has an App Store ID. -->
+<a class="b s" id="store" href="https://tinydaily-apps.github.io/cakenote/">Get Cakenote for iPhone</a>
+</div>
+<p class="d priv"><span id="note"></span> <a id="privacy" href="privacy.html"></a></p>
+<noscript><p class="d priv">Please turn on JavaScript to see the shared date.</p></noscript>
+</main>
+<script>
+(function () {
+  'use strict';
+  var ru = /^ru\b/i.test(navigator.language || '');
+  var T = ru ? {
+    title: 'Добавить в Cakenote', birthday: 'День рождения', anniversary: 'Годовщина', other: 'Событие',
+    open: 'Открыть в Cakenote', no: 'Ещё нет приложения?', store: 'Скачать Cakenote для iPhone',
+    bad: 'Ссылка неполная', badText: 'Попросите отправить её ещё раз.',
+    note: 'Имя и дата видны только в вашем браузере и не отправляются на сайт.',
+    privacy: 'Конфиденциальность', href: 'privacy-ru.html'
+  } : {
+    title: 'Add to Cakenote', birthday: 'Birthday', anniversary: 'Anniversary', other: 'Event',
+    open: 'Open in Cakenote', no: 'Don’t have the app yet?', store: 'Get Cakenote for iPhone',
+    bad: 'This link is incomplete', badText: 'Please ask for it to be sent again.',
+    note: 'The name and date are shown only in your browser and are not sent to this website.',
+    privacy: 'Privacy', href: 'privacy.html'
+  };
+  var EMOJI = { birthday: '🎂', anniversary: '💞', other: '🎉' };
+  var DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  function el(id) { return document.getElementById(id); }
+
+  // Returns the checked details, or null when the link is not usable.
+  function read() {
+    var raw = {};
+    location.hash.slice(1).split('&').forEach(function (pair) {
+      var i = pair.indexOf('=');
+      if (i < 1) return;
+      // A plus sign stays a plus sign, exactly as the app reads it.
+      try { raw[pair.slice(0, i)] = decodeURIComponent(pair.slice(i + 1)); } catch (e) {}
+    });
+    function int(v) { return /^\d{1,4}$/.test(v || '') ? Number(v) : 0; }
+    var name = (raw.name || '').replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
+    name = Array.from(name).slice(0, 60).join('');
+    var d = int(raw.d), m = int(raw.m), y = int(raw.y);
+    if (!name || m < 1 || m > 12 || d < 1 || d > DAYS[m - 1]) return null;
+    if (y < 1900 || y > new Date().getFullYear()) y = 0;
+    var k = ['birthday', 'anniversary', 'other'].indexOf(raw.k) >= 0 ? raw.k : 'birthday';
+    return { name: name, d: d, m: m, y: y, k: k };
+  }
+
+  function show() {
+    var p = read();
+    el('open').hidden = !p;
+    el('emoji').textContent = EMOJI[p ? p.k : 'birthday'];
+    el('kind').textContent = p ? T[p.k] : '';
+    el('name').textContent = p ? p.name : T.bad;
+    if (!p) { el('date').textContent = T.badText; return; }
+    var format = { day: 'numeric', month: 'long', timeZone: 'UTC' };
+    if (p.y) format.year = 'numeric';
+    el('date').textContent = new Date(Date.UTC(p.y || 2000, p.m - 1, p.d)).toLocaleDateString(ru ? 'ru' : (/^en\b/i.test(navigator.language) ? navigator.language : 'en-GB'), format);
+    el('open').href = 'birthdayreminder://add?name=' + encodeURIComponent(p.name) +
+      '&d=' + p.d + '&m=' + p.m + '&k=' + p.k + (p.y ? '&y=' + p.y : '');
+  }
+
+  document.documentElement.lang = ru ? 'ru' : 'en';
+  document.title = T.title;
+  el('open').textContent = T.open;
+  el('no').textContent = T.no;
+  el('store').textContent = T.store;
+  el('note').textContent = T.note;
+  el('privacy').textContent = T.privacy;
+  el('privacy').href = T.href;
+  addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>
